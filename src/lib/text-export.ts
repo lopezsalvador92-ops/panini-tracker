@@ -13,7 +13,7 @@ function formatGroupLines(
     const formatted = items
       .map((item) => (item.count && item.count > 1 ? `${item.position}×${item.count}` : `${item.position}`))
       .join(", ");
-    lines.push(`${group.label} (${group.code}): ${formatted}`);
+    lines.push(`${group.flag} ${group.label} (${group.code}): ${formatted}`);
   }
   return lines;
 }

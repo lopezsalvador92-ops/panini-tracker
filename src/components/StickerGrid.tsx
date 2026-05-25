@@ -13,6 +13,7 @@ export function StickerGrid({ group, stickers }: Props) {
     <section className="space-y-3">
       <header className="flex items-center gap-3">
         <span className="h-4 w-4 rounded-sm" style={{ backgroundColor: group.color }} aria-hidden />
+        <span className="text-lg leading-none" aria-hidden>{group.flag}</span>
         <h2 className="text-base font-semibold text-ink-900">{group.label}</h2>
         <span className="text-xs uppercase tracking-wider text-ink-400">{group.code}</span>
       </header>

@@ -9,9 +9,11 @@ export type Sticker = {
 export type Group = {
   slug: string;
   label: string;
+  flag: string;
   code: string;
   color: string;
   confederation: string;
+  groupName?: string;
   size: number;
 };
 

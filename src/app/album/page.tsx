@@ -21,9 +21,20 @@ export default function AlbumPage() {
         </section>
 
         <div className="space-y-10">
-          {GROUPS.map((group) => (
-            <StickerGrid key={group.slug} group={group} stickers={getStickersByGroup(group.slug)} />
-          ))}
+          {GROUPS.map((group, i) => {
+            const prev = GROUPS[i - 1];
+            const showHeader = group.groupName && group.groupName !== prev?.groupName;
+            return (
+              <div key={group.slug} className="space-y-10">
+                {showHeader && (
+                  <h2 className="border-b border-ink-100 pb-1 text-eyebrow uppercase tracking-wider text-pitch-700">
+                    Group {group.groupName}
+                  </h2>
+                )}
+                <StickerGrid group={group} stickers={getStickersByGroup(group.slug)} />
+              </div>
+            );
+          })}
         </div>
       </main>
     </>

@@ -20,9 +20,15 @@ export function TeamProgress({ group, haveCount, swapCount }: Props) {
       <div className="mb-2 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="h-3 w-3 rounded-full" style={{ backgroundColor: group.color }} aria-hidden />
+          <span className="text-base leading-none" aria-hidden>{group.flag}</span>
           <span className="text-sm font-semibold text-ink-900">{group.label}</span>
         </div>
-        <span className="text-xs tabular-nums text-ink-500">
+        <span className="flex items-center gap-2 text-xs tabular-nums text-ink-500">
+          {group.groupName && (
+            <span className="rounded bg-ink-100 px-1.5 py-0.5 font-semibold text-ink-600">
+              {group.groupName}
+            </span>
+          )}
           {haveCount}/{group.size}
         </span>
       </div>

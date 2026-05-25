@@ -6,14 +6,14 @@ import { Button } from "@/components/ui/button";
 import { useCollection } from "@/context/CollectionContext";
 import { GROUPS, getStickersByGroup } from "@/lib/stickers";
 
-type SortMode = "alpha" | "completion-desc" | "completion-asc";
+type SortMode = "group" | "alpha" | "completion-desc" | "completion-asc";
 
 export function TeamProgressList() {
   const { state } = useCollection();
-  const [sort, setSort] = useState<SortMode>("alpha");
+  const [sort, setSort] = useState<SortMode>("group");
 
   const rows = useMemo(() => {
-    const items = GROUPS.filter((g) => g.slug !== "intro").map((group) => {
+    const items = GROUPS.filter((g) => g.slug !== "intro").map((group, index) => {
       const stickers = getStickersByGroup(group.slug);
       let haveCount = 0;
       let swapCount = 0;
@@ -22,8 +22,9 @@ export function TeamProgressList() {
         if (state.swap.has(s.id)) swapCount++;
       }
       const pct = group.size === 0 ? 0 : haveCount / group.size;
-      return { group, haveCount, swapCount, pct };
+      return { group, haveCount, swapCount, pct, index };
     });
+    if (sort === "group") items.sort((a, b) => a.index - b.index);
     if (sort === "alpha") items.sort((a, b) => a.group.label.localeCompare(b.group.label));
     if (sort === "completion-desc") items.sort((a, b) => b.pct - a.pct || a.group.label.localeCompare(b.group.label));
     if (sort === "completion-asc") items.sort((a, b) => a.pct - b.pct || a.group.label.localeCompare(b.group.label));
@@ -62,6 +63,13 @@ export function TeamProgressList() {
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-ink-500">All teams</h2>
           <div className="flex gap-1">
+            <Button
+              size="sm"
+              variant={sort === "group" ? "secondary" : "ghost"}
+              onClick={() => setSort("group")}
+            >
+              By group
+            </Button>
             <Button
               size="sm"
               variant={sort === "alpha" ? "secondary" : "ghost"}

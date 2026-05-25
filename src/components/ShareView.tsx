@@ -25,6 +25,7 @@ async function copy(text: string, label: string) {
 type Row = {
   slug: string;
   label: string;
+  flag: string;
   code: string;
   color: string;
   items: Array<{ position: number; count?: number }>;
@@ -39,6 +40,7 @@ function buildRows(getItems: (slug: string) => Array<{ position: number; count?:
     rows.push({
       slug: group.slug,
       label: group.label,
+      flag: group.flag,
       code: group.code,
       color: group.color,
       items,
@@ -69,7 +71,7 @@ function RowList({ rows, emptyText }: { rows: Row[]; emptyText: string }) {
           />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-ink-900">
-              {row.label}{" "}
+              <span aria-hidden>{row.flag}</span> {row.label}{" "}
               <span className="text-xs font-normal text-ink-400">{row.code}</span>
             </p>
             <p className="mt-0.5 font-mono text-sm text-ink-700">
