@@ -1,9 +1,19 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useCollection } from "@/context/CollectionContext";
 import { GROUPS, TOTAL_STICKERS, getStickersByGroup } from "@/lib/stickers";
 import { formatCombinedText, formatMissingText, formatSwapText } from "@/lib/text-export";
 import type { SharedSnapshot } from "@/types/collection";
@@ -90,7 +100,24 @@ function RowList({ rows, emptyText }: { rows: Row[]; emptyText: string }) {
 }
 
 export function ShareView({ snapshot, defaultMode }: Props) {
+  const { state, importState } = useCollection();
   const [tab, setTab] = useState<"missing" | "swap">(defaultMode === "swap" ? "swap" : "missing");
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [restored, setRestored] = useState(false);
+
+  const hasExistingAlbum = state.have.size > 0 || state.swap.size > 0;
+
+  const applyRestore = () => {
+    importState({ have: snapshot.have, swap: snapshot.swap, updatedAt: snapshot.createdAt });
+    setConfirmOpen(false);
+    setRestored(true);
+    toast.success("Album restored to this device");
+  };
+
+  const onRestore = () => {
+    if (hasExistingAlbum) setConfirmOpen(true);
+    else applyRestore();
+  };
 
   const missingRows = useMemo(
     () =>
@@ -141,6 +168,15 @@ export function ShareView({ snapshot, defaultMode }: Props) {
           </TabsList>
         </Tabs>
         <div className="flex flex-wrap gap-2">
+          {restored ? (
+            <Button asChild size="sm" variant="primary">
+              <Link href="/">Go to my album</Link>
+            </Button>
+          ) : (
+            <Button size="sm" variant="primary" onClick={onRestore}>
+              Restore into my album
+            </Button>
+          )}
           <Button size="sm" variant="secondary" onClick={onCopyText(tab)}>
             Copy {tab} as text
           </Button>
@@ -149,6 +185,27 @@ export function ShareView({ snapshot, defaultMode }: Props) {
           </Button>
         </div>
       </div>
+
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Replace your current album?</DialogTitle>
+            <DialogDescription>
+              You already have stickers saved on this device. Restoring this snapshot will
+              overwrite your current album ({state.have.size} owned) with the shared one
+              ({snapshot.have.size} owned). This can&apos;t be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2">
+            <DialogClose asChild>
+              <Button variant="outline">Cancel</Button>
+            </DialogClose>
+            <Button variant="primary" onClick={applyRestore}>
+              Replace my album
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as "missing" | "swap")}>
         <TabsContent value="missing">
