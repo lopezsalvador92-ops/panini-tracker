@@ -1,7 +1,6 @@
 import { list, put } from "@vercel/blob";
 
 const PATH_PREFIX = "shares/";
-const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
 
 type StoredSnapshot = { d: string; t: number };
 
@@ -9,14 +8,18 @@ function pathFor(id: string): string {
   return `${PATH_PREFIX}${id}.json`;
 }
 
-export async function saveSnapshot(id: string, encoded: string): Promise<void> {
+export async function saveSnapshot(
+  id: string,
+  encoded: string,
+  { allowOverwrite = false }: { allowOverwrite?: boolean } = {},
+): Promise<void> {
   const payload: StoredSnapshot = { d: encoded, t: Date.now() };
   await put(pathFor(id), JSON.stringify(payload), {
     access: "public",
     addRandomSuffix: false,
     contentType: "application/json",
-    cacheControlMaxAge: ONE_YEAR_SECONDS,
-    allowOverwrite: false,
+    cacheControlMaxAge: 0,
+    allowOverwrite,
   });
 }
 
@@ -26,7 +29,7 @@ export async function getSnapshot(id: string): Promise<StoredSnapshot | null> {
     if (blobs.length === 0) return null;
     const blob = blobs[0];
     if (blob.pathname !== pathFor(id)) return null;
-    const res = await fetch(blob.url, { cache: "force-cache", next: { revalidate: 60 } });
+    const res = await fetch(blob.url, { cache: "no-store" });
     if (!res.ok) return null;
     return (await res.json()) as StoredSnapshot;
   } catch {

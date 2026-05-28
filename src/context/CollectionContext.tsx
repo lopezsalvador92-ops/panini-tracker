@@ -2,16 +2,22 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
   useReducer,
   useRef,
+  useState,
   type ReactNode,
 } from "react";
+import { encodeSnapshot } from "@/lib/encoding";
+import { isValidShortId } from "@/lib/short-id";
 import type { CollectionState, SerializedCollection } from "@/types/collection";
 
 const STORAGE_KEY = "pn-collection-v1";
+const SHARE_ID_KEY = "pn-share-id-v1";
+const SYNC_DEBOUNCE_MS = 1500;
 
 type Action =
   | { type: "TOGGLE_HAVE"; id: number }
@@ -109,6 +115,8 @@ function deserialize(raw: string): CollectionState | null {
 type CollectionContextValue = {
   state: CollectionState;
   ready: boolean;
+  shareId: string | null;
+  setShareId: (id: string | null) => void;
   toggleHave: (id: number) => void;
   incSwap: (id: number) => void;
   decSwap: (id: number) => void;
@@ -124,7 +132,10 @@ const CollectionContext = createContext<CollectionContextValue | null>(null);
 
 export function CollectionProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
+  const [shareId, setShareIdState] = useState<string | null>(null);
   const readyRef = useRef(false);
+  const lastSyncedKeyRef = useRef<string | null>(null);
+  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     try {
@@ -133,6 +144,8 @@ export function CollectionProvider({ children }: { children: ReactNode }) {
         const restored = deserialize(raw);
         if (restored) dispatch({ type: "IMPORT", state: restored });
       }
+      const storedId = window.localStorage.getItem(SHARE_ID_KEY);
+      if (storedId && isValidShortId(storedId)) setShareIdState(storedId);
     } catch {
       // private mode, quota, etc — fall back to in-memory
     }
@@ -148,10 +161,45 @@ export function CollectionProvider({ children }: { children: ReactNode }) {
     }
   }, [state]);
 
+  const setShareId = useCallback((id: string | null) => {
+    setShareIdState(id);
+    try {
+      if (id) window.localStorage.setItem(SHARE_ID_KEY, id);
+      else window.localStorage.removeItem(SHARE_ID_KEY);
+    } catch {
+      // ignore storage failures
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!readyRef.current || !shareId) return;
+    if (state.updatedAt === 0) return;
+    const key = `${shareId}:${state.updatedAt}`;
+    if (lastSyncedKeyRef.current === key) return;
+    if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+    syncTimerRef.current = setTimeout(() => {
+      lastSyncedKeyRef.current = key;
+      const encoded = encodeSnapshot({ have: state.have, swap: state.swap });
+      void fetch("/api/share", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ d: encoded, id: shareId }),
+        keepalive: true,
+      }).catch(() => {
+        lastSyncedKeyRef.current = null;
+      });
+    }, SYNC_DEBOUNCE_MS);
+    return () => {
+      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+    };
+  }, [state, shareId]);
+
   const value = useMemo<CollectionContextValue>(
     () => ({
       state,
       ready: readyRef.current,
+      shareId,
+      setShareId,
       toggleHave: (id) => dispatch({ type: "TOGGLE_HAVE", id }),
       incSwap: (id) => dispatch({ type: "INC_SWAP", id }),
       decSwap: (id) => dispatch({ type: "DEC_SWAP", id }),
@@ -167,7 +215,7 @@ export function CollectionProvider({ children }: { children: ReactNode }) {
         return true;
       },
     }),
-    [state],
+    [state, shareId, setShareId],
   );
 
   return <CollectionContext.Provider value={value}>{children}</CollectionContext.Provider>;

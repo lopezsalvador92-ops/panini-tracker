@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,7 +15,6 @@ import { useCollection } from "@/context/CollectionContext";
 import { encodeSnapshot } from "@/lib/encoding";
 import { buildShareUrl, type ShareMode } from "@/lib/share";
 import { formatCombinedText, formatMissingText, formatSwapText } from "@/lib/text-export";
-import type { CollectionState } from "@/types/collection";
 
 async function copy(text: string, label: string) {
   try {
@@ -31,42 +30,42 @@ function origin() {
   return window.location.origin;
 }
 
-async function requestShortUrl(encoded: string): Promise<string | null> {
+async function requestShortUrl(
+  encoded: string,
+  existingId: string | null,
+): Promise<{ id: string; url: string } | null> {
   try {
     const res = await fetch("/api/share", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ d: encoded }),
+      body: JSON.stringify(existingId ? { d: encoded, id: existingId } : { d: encoded }),
     });
     if (!res.ok) return null;
-    const data = (await res.json()) as { url?: string };
-    return data.url ?? null;
+    const data = (await res.json()) as { id?: string; url?: string };
+    if (!data.id || !data.url) return null;
+    return { id: data.id, url: data.url };
   } catch {
     return null;
   }
 }
 
-type ShortCache = { stateKey: number; promise: Promise<string | null> };
-
 export function ShareDialog({ trigger }: { trigger?: React.ReactNode }) {
-  const { state } = useCollection();
+  const { state, shareId, setShareId } = useCollection();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<ShareMode | null>(null);
-  const cacheRef = useRef<ShortCache | null>(null);
 
-  const getShortBase = (currentState: Pick<CollectionState, "have" | "swap"> & { updatedAt: number }) => {
-    const cached = cacheRef.current;
-    if (cached && cached.stateKey === currentState.updatedAt) return cached.promise;
-    const encoded = encodeSnapshot({ have: currentState.have, swap: currentState.swap });
-    const promise = requestShortUrl(encoded);
-    cacheRef.current = { stateKey: currentState.updatedAt, promise };
-    return promise;
+  const ensureShortBase = async (): Promise<string | null> => {
+    const encoded = encodeSnapshot({ have: state.have, swap: state.swap });
+    const result = await requestShortUrl(encoded, shareId);
+    if (!result) return null;
+    if (result.id !== shareId) setShareId(result.id);
+    return result.url;
   };
 
   const handleLink = (mode: ShareMode, label: string) => async () => {
     setBusy(mode);
     try {
-      const shortBase = await getShortBase(state);
+      const shortBase = await ensureShortBase();
       if (shortBase) {
         const url = mode === "both" ? shortBase : `${shortBase}?v=${mode}`;
         await copy(url, label);
@@ -92,19 +91,14 @@ export function ShareDialog({ trigger }: { trigger?: React.ReactNode }) {
   };
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) cacheRef.current = null;
-      }}
-    >
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger ?? <Button variant="primary">Share</Button>}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Share your album</DialogTitle>
           <DialogDescription>
-            One tap to copy a short link or plain text. Recipients don&apos;t need an account.
+            Short links stay live — when you update your album, anyone with the link sees the
+            latest version. Recipients don&apos;t need an account.
           </DialogDescription>
         </DialogHeader>
 

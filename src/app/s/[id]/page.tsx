@@ -27,13 +27,17 @@ export default async function ShortSharePage({
   return (
     <main className="mx-auto max-w-3xl px-4 py-8">
       <header className="mb-6">
-        <p className="text-eyebrow uppercase text-pitch-700">Shared snapshot</p>
+        <p className="text-eyebrow uppercase text-pitch-700">Live shared album</p>
         <h1 className="mt-1 text-display-md font-display text-ink-900">
           Panini World Cup 2026 album
         </h1>
         {snapshot && (
           <p className="mt-1 text-sm text-ink-500">
-            Snapshot from {new Date(snapshot.createdAt).toLocaleDateString()}
+            Last updated{" "}
+            {new Date(snapshot.createdAt).toLocaleString(undefined, {
+              dateStyle: "medium",
+              timeStyle: "short",
+            })}
           </p>
         )}
       </header>
